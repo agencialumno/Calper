@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { obterPrazoVistoriaUteis } from '$lib/server/configuracao.js';
 import { db } from '$lib/server/db.js';
 import { cpfValido, emailValido, somenteDigitos } from '$lib/cpf.js';
 import { gerarSenhaTemporaria, hashSenha } from '$lib/server/auth.js';
@@ -8,7 +9,7 @@ import { buscarMurano } from '$lib/server/entregaChaves.js';
 import {
   SERVICOS,
   blocoPermitido,
-  MENSAGEM_ANTECEDENCIA_VISTORIA,
+  mensagemAntecedenciaVistoria,
   dataMinimaVistoria,
   respeitaAntecedenciaVistoria
 } from '$lib/servicos.js';
@@ -50,9 +51,11 @@ async function carregarUnidades(empreendimentoId, tipoEventoId) {
 }
 
 export async function load() {
+  const prazo = await obterPrazoVistoriaUteis();
   const [murano, tipoEvento] = await Promise.all([buscarMurano(), db.tipoEvento.findUnique({ where: { slug: SLUG } })]);
   return {
-    dataMinima: dataMinimaVistoria(),
+    dataMinima: dataMinimaVistoria(new Date(), prazo),
+    mensagemAntecedencia: mensagemAntecedenciaVistoria(prazo),
     disponivel: Boolean(murano && tipoEvento),
     unidades: murano && tipoEvento ? await carregarUnidades(murano.id, tipoEvento.id) : [],
     // dias e horários abertos para VISTORIA (agenda própria, aberta pela equipe em /admin/agenda-vistoria)
@@ -130,7 +133,8 @@ export const actions = {
     if (jaAgendada) return erro(`Esta unidade já tem ${rotuloMin} agendada. Escolha outra.`);
 
     // antecedência mínima (só cliente, nesta página pública; a equipe remarca sem essa trava)
-    if (!respeitaAntecedenciaVistoria(valores.data)) return erro(MENSAGEM_ANTECEDENCIA_VISTORIA);
+    const prazo = await obterPrazoVistoriaUteis();
+    if (!respeitaAntecedenciaVistoria(valores.data, new Date(), prazo)) return erro(mensagemAntecedenciaVistoria(prazo));
 
     const dataHora = dataHoraDoSlot(valores.data, valores.horario);
     const vaga = await conferirVaga(db, valores.data, valores.horario, { servico });

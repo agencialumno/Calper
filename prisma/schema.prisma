@@ -460,3 +460,11 @@ model AgendaDiaVistoria {
   limitesPorHorario Json?
   atualizadoEm      DateTime @updatedAt
 }
+
+// Configurações do sistema (chave/valor, valor em texto). Nasce vazia: sem registro vale o padrão do código.
+// Chave em uso: "vistoria_prazo_dias_uteis" (prazo mínimo, em dias úteis, para o CLIENTE agendar vistoria).
+model ConfiguracaoSistema {
+  chave        String   @id
+  valor        String
+  atualizadoEm DateTime @updatedAt
+}

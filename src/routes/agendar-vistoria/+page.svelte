@@ -2,7 +2,7 @@
   import { enhance } from '$app/forms';
   import SubmitButton from '$lib/components/SubmitButton.svelte';
   import AvisoSutil from '$lib/components/AvisoSutil.svelte';
-  import { AVISO_BLOCO_VISTORIA, MENSAGEM_ANTECEDENCIA_VISTORIA } from '$lib/servicos.js';
+  import { AVISO_BLOCO_VISTORIA } from '$lib/servicos.js';
 
   let { data, form } = $props();
 
@@ -236,7 +236,7 @@
         </div>
       </div>
       {#if dataAntecipada}
-        <div data-testid="erro-antecedencia"><AvisoSutil>{MENSAGEM_ANTECEDENCIA_VISTORIA}</AvisoSutil></div>
+        <div data-testid="erro-antecedencia"><AvisoSutil>{data.mensagemAntecedencia}</AvisoSutil></div>
       {/if}
       {#if data.agenda.length === 0}
         <AvisoSutil>No momento não há datas abertas para agendamento. Tente novamente mais tarde.</AvisoSutil>
