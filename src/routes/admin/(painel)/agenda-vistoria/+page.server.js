@@ -1,6 +1,9 @@
 import { fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db.js';
 import { dataValida, limiteDoSlot, obterConfig, ocupacaoPorSlot } from '$lib/server/agenda.js';
+import { obterPrazoVistoriaUteis, salvarPrazoVistoriaUteis } from '$lib/server/configuracao.js';
+import { podeEditar } from '$lib/perfis.js';
+import { ANTECEDENCIA_MINIMA_VISTORIA_DIAS, PRAZO_VISTORIA_MAX, PRAZO_VISTORIA_MIN, validarPrazoVistoriaUteis } from '$lib/servicos.js';
 import { registrarLog, rotuloFuncionario } from '$lib/server/log.js';
 
 // Agenda da VISTORIA: dias e horários próprios (tabela AgendaDiaVistoria), separados da entrega de chaves. Nasce vazia:
@@ -9,11 +12,16 @@ import { registrarLog, rotuloFuncionario } from '$lib/server/log.js';
 const SERVICO = 'vistoria';
 const dataBr = (d) => d.split('-').reverse().join('/');
 
-export async function load() {
+export async function load({ locals }) {
   const [config, dias] = await Promise.all([obterConfig(), db.agendaDiaVistoria.findMany({ orderBy: { data: 'asc' } })]);
+  const prazoSalvo = await obterPrazoVistoriaUteis();
   const ocupacao = await ocupacaoPorSlot(dias.map((d) => d.data), db, { servico: SERVICO });
   return {
     config,
+    // só quem edita (admin/supervisor) recebe o prazo; o colaborador nem vê o seletor
+    prazo: podeEditar(locals.funcionario?.perfil)
+      ? { salvo: prazoSalvo, padraoCorridos: ANTECEDENCIA_MINIMA_VISTORIA_DIAS, min: PRAZO_VISTORIA_MIN, max: PRAZO_VISTORIA_MAX }
+      : null,
     dias: dias.map((d) => ({
       id: d.id,
       data: d.data,
@@ -36,6 +44,25 @@ const inteiro = (v) => {
 };
 
 export const actions = {
+  salvarPrazo: async (event) => {
+    if (!podeEditar(event.locals.funcionario?.perfil)) return fail(403, { erro: 'Sem permissão para alterar o prazo.' });
+    const form = await event.request.formData();
+    const novo = validarPrazoVistoriaUteis(form.get('prazo'));
+    if (novo === null) return fail(400, { erro: `Prazo: número inteiro de ${PRAZO_VISTORIA_MIN} a ${PRAZO_VISTORIA_MAX} dias úteis.` });
+    const anterior = await obterPrazoVistoriaUteis();
+    await salvarPrazoVistoriaUteis(novo);
+    const rotulo = (n) => (n === null ? `${ANTECEDENCIA_MINIMA_VISTORIA_DIAS} dias corridos (padrão)` : `${n} dias úteis`);
+    await registrarLog({
+      event,
+      atorTipo: 'funcionario',
+      acao: 'agenda_editada',
+      descricao: `${rotuloFuncionario(event.locals.funcionario)} alterou o prazo mínimo para o cliente agendar vistoria: de ${rotulo(anterior)} para ${rotulo(novo)}`,
+      entidadeTipo: 'ConfiguracaoSistema',
+      entidadeId: 'vistoria_prazo_dias_uteis'
+    });
+    return { sucesso: `Prazo mínimo salvo: ${novo} dias úteis.` };
+  },
+
   adicionarDia: async (event) => {
     const form = await event.request.formData();
     const data = String(form.get('data') ?? '');

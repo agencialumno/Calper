@@ -1,5 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '$lib/server/db.js';
+import { obterPrazoVistoriaUteis } from '$lib/server/configuracao.js';
 import {
   HORARIOS_DISPONIVEIS,
   arquivoParaBase64,
@@ -10,7 +11,7 @@ import {
 import { tipoLiberadoNaEtapa } from '$lib/etapas.js';
 import {
   SLUG_VISTORIA,
-  MENSAGEM_ANTECEDENCIA_VISTORIA,
+  mensagemAntecedenciaVistoria,
   dataMinimaVistoria,
   respeitaAntecedenciaVistoria
 } from '$lib/servicos.js';
@@ -39,6 +40,7 @@ export async function load({ params, locals }) {
   }
 
   const { minimo, maximo } = faixaDeDatasPermitida();
+  const prazoVistoria = tipoEvento.slug === SLUG_VISTORIA ? await obterPrazoVistoriaUteis() : null;
 
   return {
     tipoEvento: {
@@ -48,8 +50,8 @@ export async function load({ params, locals }) {
       limitePessoas: tipoEvento.limitePessoas
     },
     horarios: HORARIOS_DISPONIVEIS,
-    dataMinima: tipoEvento.slug === SLUG_VISTORIA ? dataMinimaVistoria() : minimo.toISOString().slice(0, 10),
-    mensagemAntecedencia: tipoEvento.slug === SLUG_VISTORIA ? MENSAGEM_ANTECEDENCIA_VISTORIA : null,
+    dataMinima: tipoEvento.slug === SLUG_VISTORIA ? dataMinimaVistoria(new Date(), prazoVistoria) : minimo.toISOString().slice(0, 10),
+    mensagemAntecedencia: tipoEvento.slug === SLUG_VISTORIA ? mensagemAntecedenciaVistoria(prazoVistoria) : null,
     dataMaxima: maximo.toISOString().slice(0, 10)
   };
 }
@@ -86,8 +88,9 @@ export const actions = {
     if (!data || Number.isNaN(dataEscolhida.getTime()) || dataEscolhida < minimo || dataEscolhida > maximo) {
       return fail(400, { erro: 'Escolha uma data válida dentro da janela disponível.' });
     }
-    if (tipoEvento.slug === SLUG_VISTORIA && !respeitaAntecedenciaVistoria(data)) {
-      return fail(400, { erro: MENSAGEM_ANTECEDENCIA_VISTORIA });
+    if (tipoEvento.slug === SLUG_VISTORIA) {
+      const prazo = await obterPrazoVistoriaUteis();
+      if (!respeitaAntecedenciaVistoria(data, new Date(), prazo)) return fail(400, { erro: mensagemAntecedenciaVistoria(prazo) });
     }
     if (!HORARIOS_DISPONIVEIS.includes(horario)) {
       return fail(400, { erro: 'Escolha um horário válido.' });

@@ -1,3 +1,4 @@
+import { somarDiasUteis } from './diasUteis.js';
 // Serviços que o cliente pode agendar. O serviço de um agendamento é o seu TipoEvento (slug): não há coluna "serviço".
 // Entrega de chaves continua sendo o padrão, para não mudar o comportamento de quem não escolhe nada.
 export const SERVICOS = {
@@ -51,12 +52,36 @@ export function blocoPermitido(servico, bloco) {
 export const ANTECEDENCIA_MINIMA_VISTORIA_DIAS = 3;
 export const MENSAGEM_ANTECEDENCIA_VISTORIA = `A vistoria deve ser agendada com no mínimo ${ANTECEDENCIA_MINIMA_VISTORIA_DIAS} dias de antecedência.`;
 
-/** Primeiro dia permitido (AAAA-MM-DD) = hoje em America/Sao_Paulo + antecedência. */
-export function dataMinimaVistoria(agora = new Date()) {
+/** Faixa do prazo configurável (dias úteis). */
+export const PRAZO_VISTORIA_MIN = 0;
+export const PRAZO_VISTORIA_MAX = 15;
+
+/** Valor válido (inteiro 0–15) ou null. */
+export function validarPrazoVistoriaUteis(valor) {
+  const texto = String(valor ?? '').trim();
+  const n = Number(texto);
+  return texto !== '' && Number.isInteger(n) && n >= PRAZO_VISTORIA_MIN && n <= PRAZO_VISTORIA_MAX ? n : null;
+}
+
+/** Mensagem ao cliente. Com prazo configurado cita dias úteis; sem ele, mantém a mensagem antiga. */
+export function mensagemAntecedenciaVistoria(prazoUteis = null) {
+  if (prazoUteis === null || prazoUteis === undefined) return MENSAGEM_ANTECEDENCIA_VISTORIA;
+  return prazoUteis === 0
+    ? 'A vistoria não pode ser agendada para uma data anterior a hoje.'
+    : `A vistoria deve ser agendada com no mínimo ${prazoUteis} ${prazoUteis === 1 ? 'dia útil' : 'dias úteis'} de antecedência.`;
+}
+
+/**
+ * Primeiro dia permitido (AAAA-MM-DD) = hoje em America/Sao_Paulo + antecedência.
+ * prazoUteis null/undefined = padrão antigo (3 dias corridos); número = esse tanto de dias úteis (seg–sex, sem feriados).
+ */
+export function dataMinimaVistoria(agora = new Date(), prazoUteis = null) {
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora);
+  if (prazoUteis !== null && prazoUteis !== undefined) return somarDiasUteis(hoje, prazoUteis);
   const [a, m, d] = hoje.split('-').map(Number);
   return new Date(Date.UTC(a, m - 1, d + ANTECEDENCIA_MINIMA_VISTORIA_DIAS)).toISOString().slice(0, 10);
 }
 
 /** A data (AAAA-MM-DD) respeita a antecedência mínima da vistoria? */
-export const respeitaAntecedenciaVistoria = (data, agora = new Date()) => String(data) >= dataMinimaVistoria(agora);
+export const respeitaAntecedenciaVistoria = (data, agora = new Date(), prazoUteis = null) =>
+  String(data) >= dataMinimaVistoria(agora, prazoUteis);

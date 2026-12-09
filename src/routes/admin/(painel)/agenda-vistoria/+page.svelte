@@ -53,6 +53,25 @@
     Horários ({data.config.horarios.join(', ')}) e limite padrão ({data.config.limitePorHora} por hora) vêm do padrão geral da <a href="/admin/agenda" class="font-bold text-calper-red">Agenda de entrega de chaves</a>. Aqui você abre os dias de vistoria e ajusta os limites só da vistoria. A agenda de entrega não é afetada.
   </div>
 
+  {#if data.prazo}
+    <form method="POST" action="?/salvarPrazo" use:enhance={aoSubmeter('prazo')} class="rounded-lg border border-gray-200 px-4 py-3 mb-6" data-testid="prazo-vistoria">
+      <label for="prazo" class="block text-sm font-bold text-calper-dark">Prazo mínimo para o cliente agendar (dias úteis)</label>
+      <div class="flex items-end gap-2 mt-2">
+        <select id="prazo" name="prazo" class="border border-gray-300 rounded-lg px-3 py-2 text-sm" value={String(data.prazo.salvo ?? '')}>
+          {#if data.prazo.salvo === null}<option value="" disabled>Padrão atual</option>{/if}
+          {#each Array.from({ length: data.prazo.max - data.prazo.min + 1 }, (_, i) => i + data.prazo.min) as n}
+            <option value={String(n)}>{n}</option>
+          {/each}
+        </select>
+        <div class="w-32"><SubmitButton loading={salvando === 'prazo'}>Salvar</SubmitButton></div>
+      </div>
+      <p class="text-xs text-gray-500 mt-2" data-testid="prazo-atual">
+        Valor atual: {data.prazo.salvo === null ? `${data.prazo.padraoCorridos} dias corridos (padrão, ninguém salvou ainda)` : `${data.prazo.salvo} dias úteis`}.
+        Vale só para o cliente; a equipe não tem essa trava. Conta segunda a sexta, sem feriados.
+      </p>
+    </form>
+  {/if}
+
   <!-- dias -->
   <div class="flex items-end justify-between gap-3 flex-wrap mb-3">
     <h2 class="text-lg font-bold text-calper-dark">Dias</h2>
